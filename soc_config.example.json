@@ -1,0 +1,9 @@
+{
+  "host": "127.0.0.1",
+  "port": 5000,
+  "allowed_monitored_folder": "D:\\soc",
+  "soc_agent_token": "<REPLACE_WITH_STRONG_RANDOM_TOKEN>",
+  "allowed_agent_ips": [],
+  "db_path": "soc_lite.db",
+  "log_file": "soc_lite.log"
+}

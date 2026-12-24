@@ -1,0 +1,961 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>SOC-Lite | Host Security Operations Center</title>
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet" />
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.10.5/font/bootstrap-icons.css" rel="stylesheet" />
+  <style>
+    :root {
+      --soc-navy: #0c3060;
+      --soc-bg: #f0f2f5;
+      --soc-card: #ffffff;
+    }
+    body {
+      background-color: var(--soc-bg);
+      font-family: "Segoe UI", system-ui, -apple-system, sans-serif;
+      color: #1f2937;
+    }
+    .soc-navbar {
+      background-color: var(--soc-navy);
+      box-shadow: 0 2px 8px rgba(12, 48, 96, 0.25);
+    }
+    .stat-card {
+      background: var(--soc-card);
+      border: 0;
+      border-radius: 10px;
+      border-left: 4px solid #0c3060;
+      box-shadow: 0 2px 6px rgba(15, 23, 42, 0.06);
+      cursor: pointer;
+      transition: transform 0.15s ease, box-shadow 0.15s ease;
+    }
+    .stat-card:hover {
+      transform: translateY(-2px);
+      box-shadow: 0 6px 14px rgba(15, 23, 42, 0.1);
+    }
+    .border-navy { border-left-color: #0c3060 !important; }
+    .border-danger { border-left-color: #dc3545 !important; }
+    .border-success { border-left-color: #198754 !important; }
+    .border-primary { border-left-color: #0d6efd !important; }
+    .border-warning { border-left-color: #fd7e14 !important; }
+    .border-info { border-left-color: #0dcaf0 !important; }
+    .border-purple { border-left-color: #6f42c1 !important; }
+
+    .panel-card {
+      background: #ffffff;
+      border: 0;
+      border-radius: 10px;
+      box-shadow: 0 2px 6px rgba(15, 23, 42, 0.06);
+    }
+    .stat-label {
+      font-size: 0.74rem;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      color: #64748b;
+    }
+    .stat-value {
+      font-size: 1.55rem;
+      font-weight: 700;
+      color: #0f172a;
+    }
+    .sev-badge {
+      font-size: 0.72rem;
+      font-weight: 700;
+      padding: 0.28em 0.6em;
+      border-radius: 6px;
+    }
+    .sev-CRITICAL { background-color: #7f1d1d; color: #ffffff; border: 1px solid #991b1b; }
+    .sev-HIGH { background-color: #fde8e8; color: #b91c1c; border: 1px solid #f8b4b4; }
+    .sev-MEDIUM { background-color: #fef3c7; color: #b45309; border: 1px solid #fcd34d; }
+    .sev-LOW { background-color: #e0f2fe; color: #0369a1; border: 1px solid #bae6fd; }
+
+    .mitre-pill {
+      font-family: Consolas, monospace;
+      font-size: 0.75rem;
+      background-color: #eef2ff;
+      color: #3730a3;
+      padding: 2px 7px;
+      border-radius: 5px;
+      border: 1px solid #c7d2fe;
+    }
+    .table-hover tbody tr { cursor: pointer; }
+    .log-terminal {
+      background-color: #0f172a;
+      color: #e2e8f0;
+      font-family: Consolas, "Courier New", monospace;
+      font-size: 0.8rem;
+      border-radius: 8px;
+      padding: 12px;
+      height: 360px;
+      overflow-y: auto;
+    }
+    .log-line {
+      border-bottom: 1px solid rgba(148, 163, 184, 0.12);
+      padding: 3px 0;
+      word-break: break-word;
+    }
+    .linux-mini-box {
+      background: #f8fafc;
+      border: 1px solid #e2e8f0;
+      border-radius: 8px;
+      padding: 10px 12px;
+      text-align: center;
+    }
+    .linux-mini-box .num {
+      font-size: 1.3rem;
+      font-weight: 700;
+      color: #0c3060;
+    }
+    .linux-mini-box .lbl {
+      font-size: 0.72rem;
+      font-weight: 600;
+      color: #64748b;
+      text-transform: uppercase;
+    }
+    .scroll-table-box {
+      max-height: 375px;
+      overflow-y: auto;
+    }
+    pre.raw-box {
+      background: #0f172a;
+      color: #f1f5f9;
+      padding: 12px;
+      border-radius: 8px;
+      font-size: 0.8rem;
+      max-height: 320px;
+      overflow: auto;
+      white-space: pre-wrap;
+      word-break: break-word;
+    }
+  </style>
+</head>
+<body>
+  <!-- Navbar -->
+  <nav class="navbar navbar-dark soc-navbar px-3 py-2 mb-3">
+    <div class="container-fluid">
+      <span class="navbar-brand mb-0 h1 d-flex align-items-center gap-2">
+        <i class="bi bi-shield-lock-fill text-info"></i>
+        <span>SOC-Lite</span>
+        <span class="badge bg-info text-dark fs-6 fw-normal">Host SIEM</span>
+      </span>
+      <div class="d-flex align-items-center gap-2">
+        <span class="badge bg-success-subtle text-success-emphasis border border-success-subtle px-2 py-1" id="liveIndicator">
+          <i class="bi bi-broadcast"></i> Live Telemetry
+        </span>
+        <button class="btn btn-sm btn-outline-light" data-bs-toggle="modal" data-bs-target="#usbActivityModal" onclick="refreshUsbModal()">
+          <i class="bi bi-usb-symbol"></i> USB Activity
+        </button>
+        <button class="btn btn-sm btn-light fw-semibold text-dark" data-bs-toggle="modal" data-bs-target="#allLogsModal" onclick="loadAllLogs()">
+          <i class="bi bi-table"></i> All Logs
+        </button>
+      </div>
+    </div>
+  </nav>
+
+  <div class="container-fluid px-3 pb-4">
+    <!-- Row 1: 5 Core KPI Cards -->
+    <div class="row g-3 mb-3 row-cols-1 row-cols-md-3 row-cols-xl-5">
+      <div class="col">
+        <div class="card stat-card border-navy h-100" data-bs-toggle="modal" data-bs-target="#allLogsModal" onclick="loadAllLogs()">
+          <div class="card-body d-flex justify-content-between align-items-center">
+            <div>
+              <div class="stat-label">Total Logs</div>
+              <div class="stat-value" id="statTotal">0</div>
+            </div>
+            <i class="bi bi-activity fs-2 text-primary opacity-75"></i>
+          </div>
+        </div>
+      </div>
+      <div class="col">
+        <div class="card stat-card border-danger h-100" data-bs-toggle="modal" data-bs-target="#allLogsModal" onclick="loadAllLogs('HIGH')">
+          <div class="card-body d-flex justify-content-between align-items-center">
+            <div>
+              <div class="stat-label">High Risk</div>
+              <div class="stat-value text-danger" id="statHigh">0</div>
+            </div>
+            <i class="bi bi-exclamation-octagon-fill fs-2 text-danger opacity-75"></i>
+          </div>
+        </div>
+      </div>
+      <div class="col">
+        <div class="card stat-card border-success h-100" data-bs-toggle="modal" data-bs-target="#defenderModal">
+          <div class="card-body d-flex justify-content-between align-items-center">
+            <div>
+              <div class="stat-label">Defender</div>
+              <div class="stat-value fs-5 mt-1" id="statDefender">Checking...</div>
+            </div>
+            <i class="bi bi-shield-check fs-2 text-success opacity-75"></i>
+          </div>
+        </div>
+      </div>
+      <div class="col">
+        <div class="card stat-card border-primary h-100" data-bs-toggle="modal" data-bs-target="#firewallModal">
+          <div class="card-body d-flex justify-content-between align-items-center">
+            <div>
+              <div class="stat-label">Firewall</div>
+              <div class="stat-value fs-5 mt-1" id="statFirewall">Checking...</div>
+            </div>
+            <i class="bi bi-bricks fs-2 text-primary opacity-75"></i>
+          </div>
+        </div>
+      </div>
+      <div class="col">
+        <div class="card stat-card border-warning h-100" data-bs-toggle="modal" data-bs-target="#usbActivityModal" onclick="refreshUsbModal()">
+          <div class="card-body d-flex justify-content-between align-items-center">
+            <div>
+              <div class="stat-label">USB Events</div>
+              <div class="stat-value" id="statUsbTotal">0</div>
+              <div class="small text-muted" id="statUsbSub">Transfers: 0 | High: 0</div>
+            </div>
+            <i class="bi bi-usb-drive-fill fs-2 text-warning opacity-75"></i>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Row 2: 4 MITRE Category Cards -->
+    <div class="row g-3 mb-3 row-cols-1 row-cols-sm-2 row-cols-xl-4">
+      <div class="col">
+        <div class="card stat-card border-purple h-100" onclick="openCategoryModal('PowerShell Alerts (T1059.001)', 'POWERSHELL_ENCODED,POWERSHELL_DEFENDER_TAMPER,POWERSHELL_EXECUTION_BYPASS,SUSPICIOUS_POWERSHELL,POWERSHELL_SCRIPT_BLOCK')">
+          <div class="card-body d-flex justify-content-between align-items-center">
+            <div>
+              <div class="stat-label">PowerShell Alerts <span class="mitre-pill">T1059.001</span></div>
+              <div class="stat-value mt-1" id="statPs">0</div>
+            </div>
+            <i class="bi bi-terminal-fill fs-2 text-secondary opacity-75"></i>
+          </div>
+        </div>
+      </div>
+      <div class="col">
+        <div class="card stat-card border-danger h-100" onclick="openCategoryModal('Failed Logins & Brute Force (T1110.001)', 'FAILED_LOGON,BRUTE_FORCE_ATTEMPT,SSH_FAILED_LOGIN,SSH_BRUTE_FORCE,SSH_INVALID_USER,SUDO_FAILED')">
+          <div class="card-body d-flex justify-content-between align-items-center">
+            <div>
+              <div class="stat-label">Failed Logins <span class="mitre-pill">T1110.001</span></div>
+              <div class="stat-value mt-1" id="statLogins">0</div>
+            </div>
+            <i class="bi bi-person-x-fill fs-2 text-danger opacity-75"></i>
+          </div>
+        </div>
+      </div>
+      <div class="col">
+        <div class="card stat-card border-warning h-100" onclick="openCategoryModal('Log Tampering Alerts (T1070.001)', 'LOG_CLEARED')">
+          <div class="card-body d-flex justify-content-between align-items-center">
+            <div>
+              <div class="stat-label">Log Tampering <span class="mitre-pill">T1070.001</span></div>
+              <div class="stat-value mt-1" id="statTamper">0</div>
+            </div>
+            <i class="bi bi-eraser-fill fs-2 text-warning opacity-75"></i>
+          </div>
+        </div>
+      </div>
+      <div class="col">
+        <div class="card stat-card border-info h-100" onclick="openCategoryModal('Service Alerts (T1562.001)', 'SERVICE_TAMPERING,SERVICE_STOPPED,FIREWALL_TAMPER')">
+          <div class="card-body d-flex justify-content-between align-items-center">
+            <div>
+              <div class="stat-label">Service Alerts <span class="mitre-pill">T1562.001</span></div>
+              <div class="stat-value mt-1" id="statServices">0</div>
+            </div>
+            <i class="bi bi-gear-wide-connected fs-2 text-info opacity-75"></i>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Row 3: Threat Stream + System Logs (8 cols) & Doughnut Chart + Health Card (4 cols) -->
+    <div class="row g-3 mb-3">
+      <div class="col-lg-8">
+        <div class="card panel-card h-100">
+          <div class="card-header bg-white border-bottom d-flex justify-content-between align-items-center">
+            <ul class="nav nav-tabs card-header-tabs" role="tablist">
+              <li class="nav-item">
+                <button class="nav-link active fw-semibold" data-bs-toggle="tab" data-bs-target="#tabThreatStream" type="button">
+                  <i class="bi bi-shield-exclamation text-danger"></i> Threat Stream
+                </button>
+              </li>
+              <li class="nav-item">
+                <button class="nav-link fw-semibold" data-bs-toggle="tab" data-bs-target="#tabSystemLogs" type="button">
+                  <i class="bi bi-journal-code text-primary"></i> System Logs
+                </button>
+              </li>
+            </ul>
+            <span class="small text-muted" id="lastSyncText">Syncing...</span>
+          </div>
+          <div class="card-body">
+            <div class="tab-content">
+              <div class="tab-pane fade show active" id="tabThreatStream">
+                <div class="scroll-table-box">
+                  <table class="table table-hover table-sm align-middle mb-0">
+                    <thead class="table-light sticky-top">
+                      <tr>
+                        <th>Time</th>
+                        <th>Severity</th>
+                        <th>Event Type</th>
+                        <th>MITRE</th>
+                        <th>Description</th>
+                      </tr>
+                    </thead>
+                    <tbody id="threatStreamBody">
+                      <tr><td colspan="5" class="text-center text-muted py-4">Loading alerts...</td></tr>
+                    </tbody>
+                  </table>
+                </div>
+              </div>
+              <div class="tab-pane fade" id="tabSystemLogs">
+                <div class="log-terminal" id="systemLogsTerminal">Loading system logs...</div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="col-lg-4 d-flex flex-column gap-3">
+        <div class="card panel-card">
+          <div class="card-header bg-white fw-semibold border-bottom">
+            <i class="bi bi-pie-chart-fill text-primary"></i> Threat Distribution
+          </div>
+          <div class="card-body d-flex justify-content-center align-items-center" style="height: 230px;">
+            <canvas id="severityChart"></canvas>
+          </div>
+        </div>
+
+        <div class="card panel-card flex-grow-1">
+          <div class="card-header bg-white fw-semibold border-bottom d-flex justify-content-between align-items-center">
+            <span><i class="bi bi-heart-pulse-fill text-success"></i> Endpoint Security Health</span>
+            <span class="small text-muted" id="healthTimestamp">-</span>
+          </div>
+          <div class="card-body">
+            <div class="d-flex justify-content-between align-items-center mb-2 pb-2 border-bottom">
+              <span class="fw-medium">Windows Defender</span>
+              <span class="badge bg-secondary" id="healthDefenderBadge">Checking...</span>
+            </div>
+            <div class="d-flex justify-content-between align-items-center mb-2 pb-2 border-bottom">
+              <span class="fw-medium">Windows Firewall</span>
+              <span class="badge bg-secondary" id="healthFirewallBadge">Checking...</span>
+            </div>
+            <div class="d-flex justify-content-between align-items-center">
+              <span class="fw-medium">Windows Updates</span>
+              <span class="badge bg-info text-dark" id="healthUpdatesBadge">Checking...</span>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Row 4: Linux / Ubuntu Endpoint Monitoring Panel -->
+    <div class="row g-3">
+      <div class="col-12">
+        <div class="card panel-card">
+          <div class="card-header bg-white border-bottom d-flex flex-wrap justify-content-between align-items-center gap-2">
+            <div class="d-flex align-items-center gap-2">
+              <i class="bi bi-ubuntu fs-5 text-warning"></i>
+              <span class="fw-semibold">Linux / Ubuntu Endpoint Monitoring</span>
+              <span class="badge bg-secondary" id="linuxAgentBadge">No Active Hosts</span>
+            </div>
+            <button class="btn btn-sm btn-outline-primary" type="button" data-bs-toggle="collapse" data-bs-target="#linuxSetupGuide">
+              <i class="bi bi-book"></i> Remote Agent Setup Guide
+            </button>
+          </div>
+          <div class="card-body">
+            <div class="collapse mb-3" id="linuxSetupGuide">
+              <div class="alert alert-light border mb-0">
+                <h6 class="fw-bold mb-2">Deploying the Remote Ubuntu Agent (<code>linux_agent/soc_agent.py</code>)</h6>
+                <p class="small mb-2">
+                  Configure <code>SOC_AGENT_TOKEN</code> on the SOC-Lite server and launch the agent with root privileges on the Ubuntu endpoint:
+                </p>
+                <pre class="raw-box mb-0">pip3 install -r linux_agent/requirements.txt
+sudo python3 linux_agent/soc_agent.py --server http://&lt;WINDOWS_SERVER_LAN_IP&gt;:5000 --token &lt;YOUR_SOC_AGENT_TOKEN&gt;</pre>
+              </div>
+            </div>
+
+            <div class="row g-2 mb-3 row-cols-2 row-cols-md-3 row-cols-xl-6">
+              <div class="col"><div class="linux-mini-box"><div class="num" id="lxTotal">0</div><div class="lbl">Total Events</div></div></div>
+              <div class="col"><div class="linux-mini-box"><div class="num text-danger" id="lxHigh">0</div><div class="lbl">High Severity</div></div></div>
+              <div class="col"><div class="linux-mini-box"><div class="num text-warning" id="lxSshFail">0</div><div class="lbl">SSH Failures</div></div></div>
+              <div class="col"><div class="linux-mini-box"><div class="num text-danger" id="lxBrute">0</div><div class="lbl">Brute Force</div></div></div>
+              <div class="col"><div class="linux-mini-box"><div class="num" id="lxPrivesc">0</div><div class="lbl">Priv Escalation</div></div></div>
+              <div class="col"><div class="linux-mini-box"><div class="num text-success" id="lxHosts">0</div><div class="lbl">Monitored Hosts</div></div></div>
+            </div>
+
+            <div class="table-responsive" style="max-height: 260px; overflow-y: auto;">
+              <table class="table table-sm table-hover align-middle mb-0">
+                <thead class="table-light sticky-top">
+                  <tr>
+                    <th>Timestamp</th>
+                    <th>Hostname</th>
+                    <th>Service</th>
+                    <th>Severity</th>
+                    <th>Event Type</th>
+                    <th>MITRE</th>
+                    <th>Message</th>
+                  </tr>
+                </thead>
+                <tbody id="linuxEventsBody">
+                  <tr><td colspan="7" class="text-center text-muted py-3">Waiting for Linux agent telemetry...</td></tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal: All Logs -->
+  <div class="modal fade" id="allLogsModal" tabindex="-1">
+    <div class="modal-dialog modal-xl modal-dialog-scrollable">
+      <div class="modal-content">
+        <div class="modal-header bg-dark text-white">
+          <h5 class="modal-title"><i class="bi bi-table"></i> All Security Logs</h5>
+          <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+        </div>
+        <div class="modal-body">
+          <div class="row g-2 mb-3">
+            <div class="col-md-6">
+              <input type="text" class="form-control form-control-sm" id="allLogsSearch" placeholder="Search description, event type, MITRE, raw data..." oninput="renderAllLogsTable()" />
+            </div>
+            <div class="col-md-3">
+              <select class="form-select form-select-sm" id="allLogsSeverity" onchange="renderAllLogsTable()">
+                <option value="">All Severities</option>
+                <option value="CRITICAL">CRITICAL</option>
+                <option value="HIGH">HIGH</option>
+                <option value="MEDIUM">MEDIUM</option>
+                <option value="LOW">LOW</option>
+              </select>
+            </div>
+            <div class="col-md-3">
+              <select class="form-select form-select-sm" id="allLogsSource" onchange="renderAllLogsTable()">
+                <option value="">All Sources</option>
+                <option value="WINDOWS">Windows</option>
+                <option value="LINUX">Linux</option>
+                <option value="USB">USB</option>
+              </select>
+            </div>
+          </div>
+          <div class="table-responsive">
+            <table class="table table-sm table-hover align-middle">
+              <thead class="table-light">
+                <tr>
+                  <th>ID</th>
+                  <th>Timestamp</th>
+                  <th>Severity</th>
+                  <th>Event Type</th>
+                  <th>MITRE</th>
+                  <th>Description</th>
+                </tr>
+              </thead>
+              <tbody id="allLogsTableBody"></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal: Alert Details -->
+  <div class="modal fade" id="alertDetailsModal" tabindex="-1">
+    <div class="modal-dialog modal-lg">
+      <div class="modal-content">
+        <div class="modal-header">
+          <h5 class="modal-title"><i class="bi bi-info-circle-fill text-primary"></i> Alert Inspection</h5>
+          <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+        </div>
+        <div class="modal-body">
+          <dl class="row mb-2">
+            <dt class="col-sm-3">Event Type</dt><dd class="col-sm-9 fw-semibold" id="detType">-</dd>
+            <dt class="col-sm-3">Severity</dt><dd class="col-sm-9" id="detSeverity">-</dd>
+            <dt class="col-sm-3">Timestamp</dt><dd class="col-sm-9" id="detTime">-</dd>
+            <dt class="col-sm-3">MITRE ATT&CK</dt><dd class="col-sm-9" id="detMitre">-</dd>
+            <dt class="col-sm-3">Correlated Source</dt><dd class="col-sm-9 font-monospace small" id="detSource">-</dd>
+            <dt class="col-sm-3">Destination Path</dt><dd class="col-sm-9 font-monospace small" id="detDest">-</dd>
+            <dt class="col-sm-3">Match Method</dt><dd class="col-sm-9 small" id="detMatch">-</dd>
+            <dt class="col-sm-3">Risk Score</dt><dd class="col-sm-9 fw-semibold small" id="detScore">-</dd>
+            <dt class="col-sm-3">Risk Reason</dt><dd class="col-sm-9 small" id="detReason">-</dd>
+            <dt class="col-sm-3">Description</dt><dd class="col-sm-9" id="detDesc">-</dd>
+          </dl>
+          <label class="form-label fw-semibold small text-muted">Raw Telemetry Payload</label>
+          <pre class="raw-box mb-0" id="detRaw"></pre>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal: Defender -->
+  <div class="modal fade" id="defenderModal" tabindex="-1">
+    <div class="modal-dialog modal-lg">
+      <div class="modal-content">
+        <div class="modal-header">
+          <h5 class="modal-title"><i class="bi bi-shield-check text-success"></i> Windows Defender Status</h5>
+          <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+        </div>
+        <div class="modal-body">
+          <p class="mb-2">Current State: <strong id="modalDefenderStatus">-</strong></p>
+          <pre class="raw-box mb-0" id="modalDefenderRaw">-</pre>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal: Firewall -->
+  <div class="modal fade" id="firewallModal" tabindex="-1">
+    <div class="modal-dialog modal-lg">
+      <div class="modal-content">
+        <div class="modal-header">
+          <h5 class="modal-title"><i class="bi bi-bricks text-primary"></i> Windows Firewall Profiles</h5>
+          <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+        </div>
+        <div class="modal-body">
+          <p class="mb-2">Current State: <strong id="modalFirewallStatus">-</strong></p>
+          <pre class="raw-box mb-0" id="modalFirewallRaw">-</pre>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal: Category Detail Breakdown -->
+  <div class="modal fade" id="detailModal" tabindex="-1">
+    <div class="modal-dialog modal-xl modal-dialog-scrollable">
+      <div class="modal-content">
+        <div class="modal-header">
+          <h5 class="modal-title" id="detailModalTitle">Category Breakdown</h5>
+          <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+        </div>
+        <div class="modal-body">
+          <table class="table table-sm table-hover align-middle">
+            <thead class="table-light">
+              <tr><th>Timestamp</th><th>Severity</th><th>Event Type</th><th>MITRE</th><th>Description</th></tr>
+            </thead>
+            <tbody id="detailModalBody"></tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal: USB Activity -->
+  <div class="modal fade" id="usbActivityModal" tabindex="-1">
+    <div class="modal-dialog modal-xl modal-dialog-scrollable">
+      <div class="modal-content">
+        <div class="modal-header">
+          <h5 class="modal-title"><i class="bi bi-usb-symbol text-warning"></i> USB Device &amp; File Transfer Telemetry</h5>
+          <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+        </div>
+        <div class="modal-body">
+          <ul class="nav nav-tabs mb-3" role="tablist">
+            <li class="nav-item">
+              <button class="nav-link active" data-bs-toggle="tab" data-bs-target="#usbDevicesPane" type="button">Devices</button>
+            </li>
+            <li class="nav-item">
+              <button class="nav-link" data-bs-toggle="tab" data-bs-target="#usbTransfersPane" type="button">File Transfers</button>
+            </li>
+          </ul>
+          <div class="tab-content">
+            <div class="tab-pane fade show active" id="usbDevicesPane">
+              <div class="table-responsive">
+                <table class="table table-sm table-hover align-middle">
+                  <thead class="table-light">
+                    <tr><th>Time</th><th>Action</th><th>Drive</th><th>Device</th><th>Serial</th><th>User</th><th>Event ID</th><th>Severity</th></tr>
+                  </thead>
+                  <tbody id="usbDevicesBody"></tbody>
+                </table>
+              </div>
+            </div>
+            <div class="tab-pane fade" id="usbTransfersPane">
+              <div class="table-responsive">
+                <table class="table table-sm table-hover align-middle">
+                  <thead class="table-light">
+                    <tr><th>Time</th><th>Rule</th><th>Op</th><th>Correlated Source</th><th>Destination Path</th><th>Match</th><th>Risk</th><th>Size</th><th>SHA-256</th><th>Severity</th></tr>
+                  </thead>
+                  <tbody id="usbTransfersBody"></tbody>
+                </table>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
+  <script>
+    let allLogsCache = [];
+    let severityChart = null;
+    let usbModalInterval = null;
+
+    function escapeHtml(val) {
+      return String(val ?? "")
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;")
+        .replace(/'/g, "&#39;");
+    }
+
+    function sevBadgeHtml(sev) {
+      const s = String(sev || "LOW").toUpperCase();
+      return `<span class="sev-badge sev-${escapeHtml(s)}">${escapeHtml(s)}</span>`;
+    }
+
+    function healthBadgeClass(status) {
+      const s = String(status || "").toLowerCase();
+      if (s.includes("active") || s.includes("enabled")) return "bg-success";
+      if (s.includes("partial") || s.includes("notify")) return "bg-warning text-dark";
+      if (s.includes("disabled")) return "bg-danger";
+      return "bg-secondary";
+    }
+
+    function extractRawField(rawText, key) {
+      if (!rawText) return "";
+      const m = String(rawText).match(new RegExp(`(?:^|;\\s*)${key}=([^;\\n]+)`));
+      return m ? m[1].trim() : "";
+    }
+
+    function showAlertDetail(alertObj) {
+      document.getElementById("detType").textContent = alertObj.event_type || "-";
+      document.getElementById("detSeverity").innerHTML = sevBadgeHtml(alertObj.severity);
+      document.getElementById("detTime").textContent = alertObj.timestamp || "-";
+      document.getElementById("detMitre").innerHTML = alertObj.mitre_technique
+        ? `<span class="mitre-pill">${escapeHtml(alertObj.mitre_technique)}</span>`
+        : "-";
+      const corrSource = alertObj.source_path || extractRawField(alertObj.raw_data, "src") || "-";
+      const destPath = alertObj.destination_path || extractRawField(alertObj.raw_data, "dst") || "-";
+      const matchMethod = alertObj.source_match_method || extractRawField(alertObj.raw_data, "match") || "-";
+      document.getElementById("detSource").textContent = corrSource;
+      document.getElementById("detDest").textContent = destPath;
+      document.getElementById("detMatch").textContent = matchMethod;
+      const rawScore = extractRawField(alertObj.raw_data, "score");
+      const scoreText = (alertObj.risk_score && alertObj.risk_score > 0)
+        ? `${alertObj.risk_score}/10`
+        : (rawScore || "-");
+      const reasonText = alertObj.risk_reason || extractRawField(alertObj.raw_data, "reason") || "-";
+      document.getElementById("detScore").textContent = scoreText;
+      document.getElementById("detReason").textContent = reasonText;
+      document.getElementById("detDesc").textContent = alertObj.description || "-";
+      document.getElementById("detRaw").textContent = alertObj.raw_data || "(no raw payload)";
+      bootstrap.Modal.getOrCreateInstance(document.getElementById("alertDetailsModal")).show();
+    }
+
+    function initOrUpdateChart(stats) {
+      const dataVals = [stats.CRITICAL || 0, stats.HIGH || 0, stats.MEDIUM || 0, stats.LOW || 0];
+      const ctx = document.getElementById("severityChart").getContext("2d");
+      if (!severityChart) {
+        severityChart = new Chart(ctx, {
+          type: "doughnut",
+          data: {
+            labels: ["Critical", "High", "Medium", "Low"],
+            datasets: [{
+              data: dataVals,
+              backgroundColor: ["#7f1d1d", "#dc3545", "#fd7e14", "#0dcaf0"],
+              borderWidth: 2,
+              borderColor: "#ffffff"
+            }]
+          },
+          options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            plugins: { legend: { position: "bottom" } },
+            cutout: "62%"
+          }
+        });
+      } else {
+        severityChart.data.datasets[0].data = dataVals;
+        severityChart.update("none");
+      }
+    }
+
+    async function fetchData() {
+      try {
+        const [statsRes, alertsRes, healthRes, logsRes] = await Promise.all([
+          fetch("/api/stats"),
+          fetch("/api/alerts?limit=20"),
+          fetch("/api/health"),
+          fetch("/api/logs")
+        ]);
+
+        const stats = await statsRes.json();
+        const alerts = await alertsRes.json();
+        const health = await healthRes.json();
+        const logs = await logsRes.json();
+
+        document.getElementById("statTotal").textContent = stats.TOTAL ?? 0;
+        document.getElementById("statHigh").textContent = stats.HIGH_RISK ?? stats.HIGH ?? 0;
+        document.getElementById("statPs").textContent = stats.PS_ALERTS ?? 0;
+        document.getElementById("statLogins").textContent = stats.FAILED_LOGINS ?? 0;
+        document.getElementById("statTamper").textContent = stats.LOG_TAMPERING ?? 0;
+        document.getElementById("statServices").textContent = stats.SERVICE_ALERTS ?? 0;
+
+        initOrUpdateChart(stats);
+
+        const defStatus = health.defender_status || "Unknown";
+        const fwStatus = health.firewall_status || "Unknown";
+        const updStatus = health.updates_status || "Unknown";
+
+        document.getElementById("statDefender").textContent = defStatus;
+        document.getElementById("statFirewall").textContent = fwStatus;
+        document.getElementById("healthTimestamp").textContent = health.timestamp || "-";
+
+        const defBadge = document.getElementById("healthDefenderBadge");
+        defBadge.textContent = defStatus;
+        defBadge.className = `badge ${healthBadgeClass(defStatus)}`;
+
+        const fwBadge = document.getElementById("healthFirewallBadge");
+        fwBadge.textContent = fwStatus;
+        fwBadge.className = `badge ${healthBadgeClass(fwStatus)}`;
+
+        document.getElementById("healthUpdatesBadge").textContent = updStatus;
+
+        document.getElementById("modalDefenderStatus").textContent = defStatus;
+        document.getElementById("modalDefenderRaw").textContent = health.defender_raw || "No raw Defender data recorded yet.";
+        document.getElementById("modalFirewallStatus").textContent = fwStatus;
+        document.getElementById("modalFirewallRaw").textContent = health.firewall_raw || "No raw Firewall data recorded yet.";
+
+        const tbody = document.getElementById("threatStreamBody");
+        if (!alerts.length) {
+          tbody.innerHTML = '<tr><td colspan="5" class="text-center text-muted py-4">No security alerts recorded yet.</td></tr>';
+        } else {
+          tbody.innerHTML = "";
+          alerts.forEach(a => {
+            const tr = document.createElement("tr");
+            tr.innerHTML = `
+              <td class="small text-nowrap">${escapeHtml(a.timestamp)}</td>
+              <td>${sevBadgeHtml(a.severity)}</td>
+              <td class="fw-semibold small">${escapeHtml(a.event_type)}</td>
+              <td>${a.mitre_technique ? `<span class="mitre-pill">${escapeHtml(a.mitre_technique)}</span>` : "-"}</td>
+              <td class="small">${escapeHtml(a.description)}</td>
+            `;
+            tr.onclick = () => showAlertDetail(a);
+            tbody.appendChild(tr);
+          });
+        }
+
+        const term = document.getElementById("systemLogsTerminal");
+        if (!logs.length) {
+          term.textContent = "No system log entries recorded yet.";
+        } else {
+          term.innerHTML = logs.map(l => {
+            const lvlClass = l.level === "ERROR" ? "text-danger" : (l.level === "WARNING" ? "text-warning" : "text-info");
+            return `<div class="log-line"><span class="text-secondary">${escapeHtml(l.timestamp)}</span> <span class="${lvlClass}">[${escapeHtml(l.level)}]</span> ${escapeHtml(l.message)}</div>`;
+          }).join("");
+          term.scrollTop = term.scrollHeight;
+        }
+
+        document.getElementById("lastSyncText").textContent = "Updated " + new Date().toLocaleTimeString();
+      } catch (err) {
+        console.error("Dashboard sync error:", err);
+      }
+    }
+
+    async function fetchUsbStats() {
+      try {
+        const res = await fetch("/api/usb/stats");
+        const usb = await res.json();
+        const total = (usb.insertions || 0) + (usb.removals || 0) + (usb.transfers || 0);
+        document.getElementById("statUsbTotal").textContent = total;
+        document.getElementById("statUsbSub").textContent = `Transfers: ${usb.transfers || 0} | High: ${usb.high_risk || 0}`;
+      } catch (err) {
+        console.error("USB stats fetch error:", err);
+      }
+    }
+
+    async function fetchLinuxData() {
+      try {
+        const [statsRes, eventsRes] = await Promise.all([
+          fetch("/api/linux/stats"),
+          fetch("/api/linux/events?limit=50")
+        ]);
+        const s = await statsRes.json();
+        const evts = await eventsRes.json();
+
+        document.getElementById("lxTotal").textContent = s.total ?? 0;
+        document.getElementById("lxHigh").textContent = s.high ?? 0;
+        document.getElementById("lxSshFail").textContent = s.ssh_failures ?? 0;
+        document.getElementById("lxBrute").textContent = s.brute_force ?? 0;
+        document.getElementById("lxPrivesc").textContent = s.privesc ?? 0;
+        document.getElementById("lxHosts").textContent = s.unique_hosts ?? 0;
+
+        const badge = document.getElementById("linuxAgentBadge");
+        if ((s.unique_hosts || 0) > 0) {
+          badge.textContent = `${s.unique_hosts} Host(s) Reporting`;
+          badge.className = "badge bg-success";
+        } else {
+          badge.textContent = "No Active Hosts";
+          badge.className = "badge bg-secondary";
+        }
+
+        const tbody = document.getElementById("linuxEventsBody");
+        if (!evts.length) {
+          tbody.innerHTML = '<tr><td colspan="7" class="text-center text-muted py-3">Waiting for Linux agent telemetry...</td></tr>';
+        } else {
+          tbody.innerHTML = evts.map(e => `
+            <tr>
+              <td class="small text-nowrap">${escapeHtml(e.timestamp)}</td>
+              <td class="fw-semibold small">${escapeHtml(e.hostname)}</td>
+              <td class="small">${escapeHtml(e.service)}${e.pid ? `[${escapeHtml(e.pid)}]` : ""}</td>
+              <td>${sevBadgeHtml(e.severity)}</td>
+              <td class="small fw-semibold">${escapeHtml(e.event_type)}</td>
+              <td>${e.mitre_technique ? `<span class="mitre-pill">${escapeHtml(e.mitre_technique)}</span>` : "-"}</td>
+              <td class="small">${escapeHtml(e.message)}</td>
+            </tr>
+          `).join("");
+        }
+      } catch (err) {
+        console.error("Linux data fetch error:", err);
+      }
+    }
+
+    async function loadAllLogs(presetSeverity = "") {
+      document.getElementById("allLogsSeverity").value = presetSeverity || "";
+      try {
+        const res = await fetch("/api/alerts?all=true");
+        allLogsCache = await res.json();
+        renderAllLogsTable();
+      } catch (err) {
+        console.error("Load all logs error:", err);
+      }
+    }
+
+    function renderAllLogsTable() {
+      const q = (document.getElementById("allLogsSearch").value || "").toLowerCase();
+      const sev = document.getElementById("allLogsSeverity").value;
+      const src = document.getElementById("allLogsSource").value;
+
+      const filtered = allLogsCache.filter(a => {
+        if (sev && String(a.severity).toUpperCase() !== sev) return false;
+        const et = String(a.event_type || "").toUpperCase();
+        const desc = String(a.description || "");
+        if (src === "LINUX" && !desc.startsWith("[Linux:")) return false;
+        if (src === "USB" && !et.includes("USB") && !et.includes("BULK_TRANSFER")) return false;
+        if (src === "WINDOWS" && (desc.startsWith("[Linux:") || et.includes("USB"))) return false;
+        if (q) {
+          const hay = `${a.event_type} ${a.description} ${a.mitre_technique} ${a.raw_data}`.toLowerCase();
+          if (!hay.includes(q)) return false;
+        }
+        return true;
+      });
+
+      const tbody = document.getElementById("allLogsTableBody");
+      if (!filtered.length) {
+        tbody.innerHTML = '<tr><td colspan="6" class="text-center text-muted py-3">No matching alerts.</td></tr>';
+        return;
+      }
+      tbody.innerHTML = "";
+      filtered.forEach(a => {
+        const tr = document.createElement("tr");
+        tr.innerHTML = `
+          <td class="small text-muted">${escapeHtml(a.id)}</td>
+          <td class="small text-nowrap">${escapeHtml(a.timestamp)}</td>
+          <td>${sevBadgeHtml(a.severity)}</td>
+          <td class="small fw-semibold">${escapeHtml(a.event_type)}</td>
+          <td>${a.mitre_technique ? `<span class="mitre-pill">${escapeHtml(a.mitre_technique)}</span>` : "-"}</td>
+          <td class="small">${escapeHtml(a.description)}</td>
+        `;
+        tr.onclick = () => showAlertDetail(a);
+        tbody.appendChild(tr);
+      });
+    }
+
+    async function openCategoryModal(title, typesCsv) {
+      document.getElementById("detailModalTitle").textContent = title;
+      const tbody = document.getElementById("detailModalBody");
+      tbody.innerHTML = '<tr><td colspan="5" class="text-center text-muted py-3">Loading...</td></tr>';
+      bootstrap.Modal.getOrCreateInstance(document.getElementById("detailModal")).show();
+      try {
+        const res = await fetch(`/api/alerts/filter?types=${encodeURIComponent(typesCsv)}&limit=200`);
+        const rows = await res.json();
+        if (!rows.length) {
+          tbody.innerHTML = '<tr><td colspan="5" class="text-center text-muted py-3">No alerts in this category.</td></tr>';
+          return;
+        }
+        tbody.innerHTML = "";
+        rows.forEach(a => {
+          const tr = document.createElement("tr");
+          tr.innerHTML = `
+            <td class="small text-nowrap">${escapeHtml(a.timestamp)}</td>
+            <td>${sevBadgeHtml(a.severity)}</td>
+            <td class="small fw-semibold">${escapeHtml(a.event_type)}</td>
+            <td>${a.mitre_technique ? `<span class="mitre-pill">${escapeHtml(a.mitre_technique)}</span>` : "-"}</td>
+            <td class="small">${escapeHtml(a.description)}</td>
+          `;
+          tr.onclick = () => showAlertDetail(a);
+          tbody.appendChild(tr);
+        });
+      } catch (err) {
+        tbody.innerHTML = '<tr><td colspan="5" class="text-center text-danger py-3">Failed to load category alerts.</td></tr>';
+      }
+    }
+
+    async function refreshUsbModal() {
+      try {
+        const [devRes, txRes] = await Promise.all([
+          fetch("/api/usb?limit=200"),
+          fetch("/api/usb/transfers?limit=200")
+        ]);
+        const devs = await devRes.json();
+        const txs = await txRes.json();
+
+        const devBody = document.getElementById("usbDevicesBody");
+        devBody.innerHTML = devs.length ? devs.map(d => `
+          <tr>
+            <td class="small text-nowrap">${escapeHtml(d.timestamp)}</td>
+            <td class="small fw-semibold">${escapeHtml(d.action)}</td>
+            <td class="small">${escapeHtml(d.drive_letter)}</td>
+            <td class="small">${escapeHtml(d.device_name)}</td>
+            <td class="small font-monospace">${escapeHtml(d.serial_number)}</td>
+            <td class="small">${escapeHtml(d.username)}</td>
+            <td class="small">${escapeHtml(d.event_id)}</td>
+            <td>${sevBadgeHtml(d.severity)}</td>
+          </tr>
+        `).join("") : '<tr><td colspan="8" class="text-center text-muted py-3">No USB device events recorded.</td></tr>';
+
+        const txBody = document.getElementById("usbTransfersBody");
+        txBody.innerHTML = txs.length ? txs.map(t => {
+          const srcLabel = t.source_path || extractRawField(t.raw_data, "src") || "Unknown (not found in D:\\soc\\)";
+          const dstLabel = t.destination_path || (t.drive_letter ? `${t.drive_letter}\\${t.file_name || ""}` : t.file_name || "-");
+          const matchLabel = t.source_match_method || extractRawField(t.raw_data, "match") || "-";
+          const fullHash = t.sha256_hash || "";
+          const shortHash = fullHash ? `${fullHash.slice(0, 16)}...` : "-";
+          const scoreLabel = (t.risk_score && t.risk_score > 0) ? `${t.risk_score}/10` : "-";
+          const reasonTip = t.risk_reason || "";
+          return `
+          <tr title="${escapeHtml(reasonTip)}">
+            <td class="small text-nowrap">${escapeHtml(t.timestamp)}</td>
+            <td class="small fw-semibold">${escapeHtml(t.detection_rule)}</td>
+            <td class="small">${escapeHtml(t.operation)}</td>
+            <td class="small font-monospace">${escapeHtml(srcLabel)}</td>
+            <td class="small font-monospace">${escapeHtml(dstLabel)}</td>
+            <td class="small">${escapeHtml(matchLabel)}</td>
+            <td class="small fw-semibold text-nowrap">${escapeHtml(scoreLabel)}</td>
+            <td class="small text-nowrap">${escapeHtml(t.file_size_bytes)} B</td>
+            <td class="small font-monospace" title="${escapeHtml(fullHash)}">${escapeHtml(shortHash)}</td>
+            <td>${sevBadgeHtml(t.severity)}</td>
+          </tr>
+          `;
+        }).join("") : '<tr><td colspan="10" class="text-center text-muted py-3">No USB file transfer events recorded.</td></tr>';
+      } catch (err) {
+        console.error("USB modal refresh error:", err);
+      }
+    }
+
+    const usbModalEl = document.getElementById("usbActivityModal");
+    usbModalEl.addEventListener("shown.bs.modal", () => {
+      refreshUsbModal();
+      usbModalInterval = setInterval(refreshUsbModal, 5000);
+    });
+    usbModalEl.addEventListener("hidden.bs.modal", () => {
+      if (usbModalInterval) {
+        clearInterval(usbModalInterval);
+        usbModalInterval = null;
+      }
+    });
+
+    fetchData();
+    fetchUsbStats();
+    fetchLinuxData();
+    setInterval(fetchData, 3000);
+    setInterval(fetchUsbStats, 5000);
+    setInterval(fetchLinuxData, 10000);
+  </script>
+</body>
+</html>
